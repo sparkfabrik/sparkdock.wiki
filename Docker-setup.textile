@@ -1,10 +1,3 @@
-Welcome to the sparkdock wiki!
-
-
-{{toc}}
-
-----
-
 h1. Setup a working local environment with Docker
 
 h2. Prerequisites
