@@ -1,0 +1,367 @@
+Welcome to the sparkdock wiki!
+
+
+{{toc}}
+
+----
+
+h1. Setup a working local environment with Docker
+
+h2. Prerequisites
+
+* Access to a Bourne-compatible shell (what's proposed here has been tested with bash)
+* GNU make
+* VirtualBox (for OS X). If you don't have VB, yet, Docker Toolbox will install it for you. If you already have VB, you may want to choose the custom install of Docker Toolbox and deselect VB installation.
+
+h2. Docker installation
+
+h3. OSX
+
+h4. Automatic installation with the sparkdock privisioner (recommended way)
+
+<pre>
+bash <(curl -fsSL https://raw.githubusercontent.com/sparkfabrik/sparkdock/master/bin/bootstrap)
+</pre>
+
+This will provision a VirtualBox VM ready to use and will do most of the configuration required to access containers from outside the VM. Also dnsdock container will be created and activated.
+
+h4. Manual Installation
+
+Use *docker toolbox*: https://www.docker.com/toolbox 
+It will install VirtualBox + Docker + Docker Tools + Docker Machine
+If you already have VirtualBox, select a custom ("Ad hoc") installation and deselect VB.
+
+After installing Docker Toolbox, use the terminal to create *a new Docker machine* using this command:
+
+<pre>
+docker-machine create dev -d virtualbox --virtualbox-disk-size 50000 --virtualbox-cpu-count 1 --virtualbox-memory 4096
+</pre>
+
+Adjust the settings according to your system; the command above specify:
+# 50GB disk size
+# 4GB ram
+# 1 CPU
+
+At the end of the installation use the @docker-machine ls@ command, and you should see something like this:
+
+<pre>
+% docker-machine ls
+NAME   ACTIVE   DRIVER       STATE     URL                         SWARM
+dev    *        virtualbox   Running   tcp://192.168.99.100:2376
+</pre>
+
+Now you should add to the init script of your shell sessions something that automatically loads environment variable needed in order to connect to the dev machine.
+Add this lines to your *.bashrc* or *.zshrc*:
+
+<pre>
+eval "$(docker-machine env dev)"
+export DOCKER_MACHINE_IP=$(docker-machine ip dev)
+</pre>
+
+Install *dnsdock* with this command, that will create a container that will always start once the dev machine starts:
+
+<pre>
+docker run --restart=always -d -v /var/run/docker.sock:/var/run/docker.sock --name dnsdock -p 172.17.42.1:53:53/udp tonistiigi/dnsdock:v1.10.0
+</pre>
+
+h4. Check networking setup
+
+After either manual or automatic installation, it's recommended to manually configure and test network setup:
+
+*Set up routing*
+
+<pre>
+sudo route -n add -net 172.17.0.0 $(docker-machine ip dev)
+</pre>
+
+*Clear your DNS caches*: 
+
+<pre>
+sudo killall -HUP mDNSResponder
+</pre>
+
+*Test* that everything is working as expected, by issuing these commands:
+
+<pre>
+% docker run -d -e DNSDOCK_ALIAS=test1.mysql.docker.loc -e MYSQL_ROOT_PASSWORD=root --name mysql-test sparkfabrik/docker-mysql
+% ping test1.mysql.docker.loc
+
+PING test1.mysql.docker.loc (172.17.42.37): 56 data bytes
+64 bytes from 172.17.42.37: icmp_seq=0 ttl=63 time=0.275 ms
+
+% docker rm -vf mysql-test
+</pre>
+
+These commands:
+* create a temporary container that will instantiate a MySQL server
+* ping the newly created service, using the predefined hostname, managed through dnsdock
+* remove the temporary container (and service) and clean up the space occupied by the container
+
+h3. Linux
+
+in order to install the main Docker ollow the *official documentation* on Docker's website: https://docs.docker.com/installation/ubuntulinux/ is for Ubuntu users; you can find also instructions for other distros.
+
+Make sure you also follow the directions described in the paragraph "Create a Docker group": https://docs.docker.com/installation/ubuntulinux/#optional-configurations-for-docker-on-ubuntu
+
+Install *docker-compose*:
+
+<pre>
+export COMPOSE_VERSION_NUMBER=1.5.2
+curl -L https://github.com/docker/compose/releases/download/$COMPOSE_VERSION_NUMBER/docker-compose-`uname -s`-`uname -m` > /usr/local/bin/docker-compose
+chmod +x /usr/local/bin/docker-compose
+</pre>
+
+Install *dnsdock*
+
+Make sure your user has been added to the docker group: @addgroup <username> docker@
+
+Edit @/etc/default/docker@ as follows:
+
+<pre>
+# Docker Upstart and SysVinit configuration file
+
+# Customize location of Docker binary (especially for development testing).
+#docker="/usr/local/bin/docker"
+
+# Use DOCKER_OPTS to modify the daemon startup options.
+DOCKER_OPTS="--bip=172.17.42.1/24 --dns=172.17.42.1"
+
+# If you need Docker to use an HTTP proxy, it can also be specified here.
+#export http_proxy="http://127.0.0.1:3128/"
+
+# This is also a handy place to tweak where Docker's temporary files go.
+#export TMPDIR="/mnt/bigdrive/docker-tmp”
+</pre>
+
+Restart docker service with: @service docker restart@
+
+Check that the docker interface is on the right network: @ifconfig docker0@
+You should see that the IP is 172.17.42.1
+
+If not, probably you are on a systemd-based linux distro. In this case, edit file @/lib/systemd/system/docker.service@
+
+<pre>
+[Service]
+ExecStart=/usr/bin/docker -d -H fd:// $DOCKER_OPTS
+...
+EnvironmentFile=-/etc/default/docker
+...
+</pre>
+
+Then execute:
+
+<pre>
+sudo systemctl daemon-reload
+sudo systemctl restart docker
+</pre>
+
+Run the container that will create the dnsdock service
+
+<pre>
+docker run --restart=always -d -v /var/run/docker.sock:/var/run/docker.sock --name dnsdock -p 172.17.42.1:53:53/udp tonistiigi/dnsdock:v1.10.0
+</pre>
+
+
+Add dnsdock nameserver to resolv.conf
+In a typical linux distro you could add this line to @/etc/resolv.conf@
+
+<pre>
+nameserver 172.17.42.1
+</pre>
+
+This nameserver should be the first entry in /etc/resolv.conf.
+
+If you are running a recent Ubuntu or derivative, there's a little more to do…
+
+Edit @/etc/network/interfaces@ and add the following line at the bottom of the file:
+
+<pre>
+dns-search docker
+</pre>
+
+Edit @resolvconf/resolv.conf.d/head@ and add the following line at the bottom of the file:
+
+<pre>
+nameserver 172.17.42.1
+</pre>
+
+Restart resolvconf: @resolvconf -u@
+
+*Test* that everything is working as expected (see above for explanation):
+
+<pre>
+% docker run -d -e DNSDOCK_ALIAS=test1.mysql.docker.loc -e MYSQL_ROOT_PASSWORD=root --name mysql-test sparkfabrik/docker-mysql
+% ping test1.mysql.docker.loc
+
+PING test1.mysql.docker.loc (172.17.42.37): 56 data bytes
+64 bytes from 172.17.42.37: icmp_seq=0 ttl=63 time=0.275 ms
+
+% docker rm -vf mysql-test
+</pre>
+
+-------
+
+h2. Use docker-compose to control containers set up for a specific project
+
+Docker compose reference: https://docs.docker.com/compose/overview/
+
+docker-compose allows to control and "orchestrate" multiple containers that need to work together as the infrastructure for a web appplication.
+Usually, the definitions for the containers are stored in a docker-compose.yml file located in the root of the project.
+
+h3. Useful commands
+
+# See active containers: _docker-compose ps_
+# See logs of a container:  _docker-compose logs [container-name-as-specified-in-the-docker-compose-file]_
+# Stop containers _docker-compose stop_
+# Delete *all* containers defined in the YAML file from disk (be careful this is destructive): _docker-compose rm -vf_
+# Get a shell from a running container: _docker exec -it [container_name] bash_ where _container_name_ is the name of the container as written in the first column of _docker-compose ps_ output
+
+As the "docker-compose.yml" file is not versioned, it can be customized according to our need.
+
+h2. Execute a build
+
+The application builds in this Docker-based dev environment run completely inside the containers, since the full stack is built into them.
+In order to automate and simplify the construction of the environment and the execution of builds, we use GNU Make as a task launcher, while the application itself is built inside the containers. Typically, a build is started with a simple command executed in the project's root, where the Makefile resides, like
+
+<pre>
+make ENV=loc
+</pre>
+
+If you, control/performance freak, want to keep an eye on build timing, just use time: @time make ENV=loc@,
+You can get some information about this system typing @make help@
+
+h2. How to connect to services provided by containers
+
+The availability of services (e.g. a webserver, a database server) hosted in the containers is provided through a special DNS service called dnsdock.
+In the docker-compose definitions, an environment variable is set (DNSDOCK_ALIAS ) for each container, and it declares which hostnames should be reachable through that DNS service.
+Don't forget that services might be defined also using non-standard connection ports, so that should be taken into account when trying to connect to services through a browser or some other clients.
+
+h3. Connection to services in a VM-based environment
+
+Case: you are using a Mac, you have your development containers running in the "dev" Docker Machine (VM) and reachable from your machine, but you also wanto them to be reachable from a Microsoft browser running in another VM
+
+* edit docker-compose.yml
+* add these lines for the drupal service:
+<pre>
+ports:
+  - "80:80"
+</pre>
+* execute @docker-compose up -d@
+* edit the host file in the virtualized Windows system and add entries for the application domain(s)
+* make sure that your local webserver (the one running natively in Mac OS X) is stopped
+
+h2. Debugging with xdebug
+
+By default, xdebug is disabled inside the Drupal container. In order to enable/disable it, a couple of scripts are provided in the application codebase:
+* @bin/enable-xdebug@
+* @bin/disable-xdebug@
+
+If you use Vim + Vdebug for editing/debugging, you must also set a Vdebug option to map the container's filesystem to your local filesystem:
+<pre>
+let g:vdebug_options = {
+    \ "path_maps": {"/var/www/html": "/Users/marcello/Development/sparkfabrik/project"}}
+</pre>
+
+If you use SublimeText check here: https://github.com/martomo/SublimeTextXdebug *path_mapping* configuration.
+
+h2. Profiling with Blackfire.io
+
+In order to use Blackfire.io for profiling applications residing in containers, these environment variables must be set:
+
+<pre>
+export BLACKFIRE_SERVER_TOKEN=YOUR_SERVER_TOKEN
+export BLACKFIRE_SERVER_ID=YOUR_SERVER_ID
+</pre>
+
+If the container was already running, restart them like this:
+
+<pre>
+docker-compose stop
+docker-compose up -d
+</pre>
+
+h2. Backup of data container
+
+h3. Backup
+
+Full backup of data container: <pre>make backup-data ENV=loc</pre>
+
+You can also pass the VOLUMES arguments in order to restrict the scope, for example:
+
+<pre>
+make backup-data ENV=loc VOLUMES=/var/lib/mysql
+</pre>
+
+Please note that the volumes are them specified on  "docker-common-services.yml":
+
+<pre>
+data:
+  image: busybox
+  volumes:
+    - /var/lib/mysql
+    - /opt/solr/example/multicore/multi/data
+    - /var/www/html/sites/default/files
+</pre>
+
+h3. Import
+
+To import a data container backup tarball, use the following command:
+
+<pre>
+make import-data ENV=loc FILE=backup-filename.tar,bz2
+</pre>
+
+The file must be placed within the project root to make it recognized correctly.
+
+
+h2. Executing commands inside the containers
+
+You might want to execute commands from a shell inside the containers, in order to do so, an interactive shell must be opened on the desired container, then you can have access to commands like drush, or other CLI utilities.
+We've set up a wrapper that allows a concise syntax for executing commands in container: @bin/e@ (in the root of the "dockerized" project)
+The bin/e command refers to the codebase root as a base path.
+
+To make life even more easy, some aliases for @bin/e@ commands have been created. The aliases can be generated with @config/scripts/gen-aliases.sh@ (a .dist/template file ) which can then be "sourced":
+- Aliases generation: config/scripts/gen-aliases.sh
+- Import new aliases without having to log-in again @source .aliases@
+
+h2. New php syntax checking tools
+
+The tools to control coding standards AND also make some automatic fix about that, 
+The most important thing when installing the requisites for the local environment is to download the git hooks used for validating the software. you can do it with a simple step:
+
+<pre>
+./init-git-hooks.sh
+</pre>
+
+In order to run automatic syntax checking and fixing, some aliases have been defined:
+* @cs@ checks coding standards compliance
+* @fix-cs@ fixes some coding standard issues
+
+h2. Managing possible excessive volume growth of the docker infrastructure
+
+h3. OSX
+
+<pre>
+docker-machine ssh dev
+docker run -v /var/run/docker.sock:/var/run/docker.sock -v /mnt/sda1/var/lib/docker:/var/lib/docker --rm paolomainardi/docker-cleanup-volumes --ver
+bose —dry-run
+</pre>
+
+h3. Linux
+
+<pre>
+docker run -v /var/run/docker.sock:/var/run/docker.sock -v /var/lib/docker:/var/lib/docker --rm paolomainardi/docker-cleanup-volumes --ver
+bose —dry-run
+</pre>
+
+h3. Other commands useful when you're low on disk space
+
+Removes lingering intermediate images:
+<pre>
+docker rmi -f $(docker images | grep none | awk '{print $3}')
+</pre>
+
+Removes all stopped containers:
+<pre>
+docker rm -vf $(docker ps -a | grep Exited | awk '{print $1}')
+</pre>
