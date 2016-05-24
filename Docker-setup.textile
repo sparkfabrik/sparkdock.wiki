@@ -120,77 +120,13 @@ Install *dnsdock*
 
 Make sure your user has been added to the docker group: @addgroup <username> docker@
 
-Edit @/etc/default/docker@ as follows:
-
-<pre>
-# Docker Upstart and SysVinit configuration file
-
-# Customize location of Docker binary (especially for development testing).
-#docker="/usr/local/bin/docker"
-
-# Use DOCKER_OPTS to modify the daemon startup options.
-DOCKER_OPTS="--bip=172.17.42.1/24 --dns=172.17.42.1"
-
-# If you need Docker to use an HTTP proxy, it can also be specified here.
-#export http_proxy="http://127.0.0.1:3128/"
-
-# This is also a handy place to tweak where Docker's temporary files go.
-#export TMPDIR="/mnt/bigdrive/docker-tmp”
-</pre>
-
-Restart docker service with: @service docker restart@
-
-Check that the docker interface is on the right network: @ifconfig docker0@
-You should see that the IP is 172.17.42.1
-
-If not, probably you are on a systemd-based linux distro. In this case, edit file @/lib/systemd/system/docker.service@
-
-<pre>
-[Service]
-ExecStart=/usr/bin/docker -d -H fd:// $DOCKER_OPTS
-...
-EnvironmentFile=-/etc/default/docker
-...
-</pre>
-
-Then execute:
-
-<pre>
-sudo systemctl daemon-reload
-sudo systemctl restart docker
-</pre>
-
 Run the container that will create the dnsdock service
 
 <pre>
 docker run --restart=always -d -v /var/run/docker.sock:/var/run/docker.sock --name dnsdock -p 172.17.42.1:53:53/udp tonistiigi/dnsdock:v1.10.0
 </pre>
 
-
-Add dnsdock nameserver to resolv.conf
-In a typical linux distro you could add this line to @/etc/resolv.conf@
-
-<pre>
-nameserver 172.17.42.1
-</pre>
-
-This nameserver should be the first entry in /etc/resolv.conf.
-
-If you are running a recent Ubuntu or derivative, there's a little more to do…
-
-Edit @/etc/network/interfaces@ and add the following line at the bottom of the file:
-
-<pre>
-dns-search docker
-</pre>
-
-Edit @resolvconf/resolv.conf.d/head@ and add the following line at the bottom of the file:
-
-<pre>
-nameserver 172.17.42.1
-</pre>
-
-Restart resolvconf: @resolvconf -u@
+Install dnsmasq: [https://github.com/sparkfabrik/sparkdock/blob/master/ubuntu-install.md]
 
 *Test* that everything is working as expected (see above for explanation):
 
