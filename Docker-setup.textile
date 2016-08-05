@@ -118,8 +118,9 @@ To have a functional environment on a Linux machine we will:
 
 h4. Installing Docker engine and command
 
-In order to install Docker, follow the *official documentation* at Docker's website. Instructions are available for all famous distros.  
-https://docs.docker.com/installation/ubuntulinux/ is for Ubuntu users.
+In order to install Docker, follow the *official documentation* at Docker's website. Instructions are available for all famous distros.
+
+[https://docs.docker.com/installation/ubuntulinux] is for Ubuntu users.
 
 *IMPORTANT*: Make sure you also follow the instructions at the chapter "Create a Docker group": https://docs.docker.com/installation/ubuntulinux/#optional-configurations-for-docker-on-ubuntu
 
