@@ -122,7 +122,7 @@ In order to install Docker, follow the *official documentation* at Docker's webs
 
 "Here the documentation":https://docs.docker.com/installation/ubuntulinux for Ubuntu users.
 
-*IMPORTANT*: Make sure you also follow the instructions at the chapter "Create a Docker group": https://docs.docker.com/installation/ubuntulinux/#optional-configurations-for-docker-on-ubuntu
+*IMPORTANT*: Make sure you also "follow the instructions":https://docs.docker.com/installation/ubuntulinux/#optional-configurations-for-docker-on-ubuntu at the chapter "Create a Docker group". 
 
 *HINT*: On Ubuntu the official `docker-engine` package you just installed creates the `docker` group for you. You must ensure your user belongs to that group. You can do it with:
 
