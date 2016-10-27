@@ -54,7 +54,7 @@ export DOCKER_MACHINE_IP=$(docker-machine ip dev)
 Install *dnsdock* with this command, that will create a container that will always start once the dev machine starts:
 
 <pre>
-docker run --restart=always -d -v /var/run/docker.sock:/var/run/docker.sock --name dnsdock -p 172.17.42.1:53:53/udp tonistiigi/dnsdock:v1.10.0
+docker run --restart=always -d -v /var/run/docker.sock:/var/run/docker.sock --name dnsdock -p 172.17.42.1:53:53/udp aacebedo/dnsdock:v1.15.0-amd64
 </pre>
 
 h4. Check networking setup
@@ -154,7 +154,7 @@ Being it a Linux service we can leverage docker to install and start it without 
 Run the container that will host dnsdock service
 
 <pre>
-docker run --restart=always -d -v /var/run/docker.sock:/var/run/docker.sock --name dnsdock -p 172.17.0.1:53:53/udp tonistiigi/dnsdock:v1.10.0
+docker run --restart=always -d -v /var/run/docker.sock:/var/run/docker.sock --name dnsdock -p 172.17.0.1:53:53/udp aacebedo/dnsdock:v1.15.0-amd64
 </pre>
 
 Issuing this command, docker will:
@@ -211,7 +211,7 @@ And you're done.
 
 ```
 docker kill dnsdock && \
-docker run --restart=always -d -v /var/run/docker.sock:/var/run/docker.sock --name dnsdock -p 172.17.0.1:53:53/udp tonistiigi/dnsdock:v1.10.0
+docker run --restart=always -d -v /var/run/docker.sock:/var/run/docker.sock --name dnsdock -p 172.17.0.1:53:53/udp aacebedo/dnsdock:v1.15.0-amd64
 ```
 
 *HINT*: if you have a local stack installed for other reasons and need to resolv a subset of `.loc` domains to localhost you can change the above configuration this way
